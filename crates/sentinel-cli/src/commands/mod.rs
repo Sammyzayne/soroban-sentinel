@@ -9,6 +9,7 @@ pub mod bundle;
 pub mod check;
 pub mod completions;
 pub mod cost_matrix;
+pub mod deps;
 pub mod diff;
 pub mod diff_networks;
 pub mod doctor;
@@ -20,6 +21,7 @@ pub mod export_keys;
 pub mod forecast;
 pub mod generate_docker;
 pub mod generate_workflow;
+pub mod inclusion_fee;
 pub mod init;
 pub mod key_diff;
 pub mod keys;
@@ -27,6 +29,7 @@ pub mod network;
 pub mod prune_plan;
 pub mod redact;
 pub mod restore;
+pub mod sac;
 pub mod scan;
 pub mod schema;
 pub mod service;
@@ -44,6 +47,7 @@ pub use bundle::run_bundle;
 pub use check::run_check;
 pub use completions::run_completions;
 pub use cost_matrix::run_cost_matrix;
+pub use deps::run_deps;
 pub use diff::run_diff_reports;
 pub use diff_networks::run_diff_networks;
 pub use dry_run::run_dry_run;
@@ -60,11 +64,16 @@ pub use network::run_network;
 pub use prune_plan::run_prune_plan;
 pub use redact::run_redact;
 pub use restore::run_restore;
+pub use sac::run_sac;
+
 pub use scan::{
     resolve_rpc_url, resolve_threshold_config, run_scan, EXIT_CRITICAL_OR_ARCHIVED,
     EXIT_INVALID_ARGS, EXIT_OK, EXIT_RPC_FAILURE, EXIT_WARN,
 };
 pub use schema::{generate_schema, lint_manifest, schema_command};
+pub mod doctor;
+pub mod events;
+pub mod watch;
 pub use service::run_install_service;
 pub use watch::run_watch;
 
@@ -75,4 +84,5 @@ pub use health_matrix::run_health_matrix;
 pub mod top_consumers;
 pub use top_consumers::run_top_consumers;
 pub mod trend;
+pub mod velocity;
 pub use trend::run_trend;

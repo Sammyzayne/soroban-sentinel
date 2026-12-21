@@ -119,7 +119,9 @@ async fn main() {
         Commands::DiffNetworks(args) => commands::run_diff_networks(args).await,
         Commands::KeyDiff(args) => commands::run_key_diff(args),
         Commands::Doctor(args) => commands::doctor::run_doctor(args).await,
+        Commands::DryRun(args) => commands::run_dry_run(args).await,
         Commands::TraceRoute(args) => commands::trace_route::run_trace_route(args).await,
+        Commands::Events(args) => commands::events::run_events(args).await,
         Commands::Watch(args) => commands::watch::run_watch(*args).await,
         Commands::Forecast(args) => commands::run_forecast(args).await,
         Commands::Redact(args) => commands::run_redact(args),
@@ -128,6 +130,8 @@ async fn main() {
         Commands::AuditLimits(args) => commands::run_audit_limits(args).await,
         Commands::GenerateGithubWorkflow(args) => commands::run_generate_workflow(args),
         Commands::Trend(args) => commands::run_trend(args),
+        Commands::Sac(args) => commands::run_sac(args).await,
+        Commands::Deps(args) => commands::run_deps(args).await,
     };
 
     // Flush buffered spans/metrics before exiting, since `process::exit`

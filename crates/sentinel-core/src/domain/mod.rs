@@ -11,6 +11,7 @@ pub mod code;
 pub mod cold_storage;
 pub mod compare;
 pub mod cost_matrix;
+pub mod consensus_velocity;
 pub mod debt;
 pub mod durability_migration;
 pub mod entry;
@@ -74,6 +75,8 @@ pub use compare::{
 };
 pub use cost_matrix::{
     break_even_transaction_fee, duration_ledgers, extension_budget, BudgetRates, ExtensionBudget,
+pub use consensus_velocity::{
+    ConsensusRoundSample, ConsensusVelocityEstimator, EstimationError, FALLBACK_VELOCITY_SECONDS,
 };
 pub use debt::{RentDebt, RentDebtCalculator};
 pub use entry::{Durability, EntryType, InstanceStorageBreakdown, SacAssetInfo, StorageEntry};
@@ -165,8 +168,10 @@ pub use durability_migration::{
 };
 pub use grace_period::{calculate_grace_window, GracePeriodStatus, NetworkConfig};
 pub use histogram::{ExpirationBucket, ExpirationHistogram, HistogramBucket};
+pub use hysteresis::{HysteresisFilter, HysteresisSnapshot, HYSTERESIS_STATE_VERSION};
 pub use init_footprint::{predict_initial_footprint, InitialFootprintEstimate};
 pub use multisig::{
     required_cosigners, verify_bumper_authority, AccountSignerConfig, AccountThresholds,
     MultisigError, MultisigVerificationResult, SignerEntry,
 };
+pub mod events;

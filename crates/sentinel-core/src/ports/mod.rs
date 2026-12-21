@@ -22,3 +22,4 @@ pub mod submitter;
 pub use submitter::{
     MockTransactionSubmitter, SubmissionOutcome, SubmissionPolicy, TransactionSubmitter,
 };
+pub mod events;

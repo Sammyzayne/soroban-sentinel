@@ -46,6 +46,10 @@ impl ConsensusRoundSample {
     /// Create a new consensus round sample.
     pub fn new(sequence: u32, close_time: i64) -> Self {
         Self { sequence, close_time }
+        Self {
+            sequence,
+            close_time,
+        }
     }
 }
 
@@ -172,6 +176,14 @@ mod tests {
                     start_sequence + i as u32,
                     (i as i64) * interval_seconds,
                 )
+    fn steady_sequence(
+        interval_seconds: i64,
+        count: usize,
+        start_sequence: u32,
+    ) -> Vec<ConsensusRoundSample> {
+        (0..count)
+            .map(|i| {
+                ConsensusRoundSample::new(start_sequence + i as u32, (i as i64) * interval_seconds)
             })
             .collect()
     }
@@ -222,6 +234,10 @@ mod tests {
         }
         let estimate = ConsensusVelocityEstimator::new().estimate(&samples);
         assert!(estimate > 4.0 && estimate < 6.0, "estimate {estimate} out of range");
+        assert!(
+            estimate > 4.0 && estimate < 6.0,
+            "estimate {estimate} out of range"
+        );
     }
 
     #[test]
@@ -285,6 +301,7 @@ mod tests {
         let samples = vec![
             ConsensusRoundSample::new(1, 0),
             ConsensusRoundSample::new(2, 1),  // 1s interval -> below 2.0s floor
+            ConsensusRoundSample::new(2, 1), // 1s interval -> below 2.0s floor
             ConsensusRoundSample::new(3, 21), // 20s interval -> above 15.0s ceiling
         ];
         let estimate = ConsensusVelocityEstimator::new().estimate(&samples);
@@ -351,12 +368,22 @@ mod tests {
         let err = ConsensusVelocityEstimator::new().with_alpha(0.0).unwrap_err();
         assert!(matches!(err, EstimationError::InvalidAlpha { .. }));
         let err = ConsensusVelocityEstimator::new().with_alpha(1.5).unwrap_err();
+        let err = ConsensusVelocityEstimator::new()
+            .with_alpha(0.0)
+            .unwrap_err();
+        assert!(matches!(err, EstimationError::InvalidAlpha { .. }));
+        let err = ConsensusVelocityEstimator::new()
+            .with_alpha(1.5)
+            .unwrap_err();
         assert!(matches!(err, EstimationError::InvalidAlpha { .. }));
     }
 
     #[test]
     fn test_invalid_bounds_are_rejected() {
         let err = ConsensusVelocityEstimator::new().with_bounds(10.0, 1.0).unwrap_err();
+        let err = ConsensusVelocityEstimator::new()
+            .with_bounds(10.0, 1.0)
+            .unwrap_err();
         assert!(matches!(err, EstimationError::InvalidBounds { .. }));
     }
 }
