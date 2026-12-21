@@ -1,7 +1,8 @@
 use std::{
+    ffi::OsString,
     fs,
     io::{self, Write},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use serde_json::Value;
@@ -10,25 +11,21 @@ use sha2::{Digest, Sha256};
 use crate::{args::RedactArgs, commands::EXIT_INVALID_ARGS};
 
 pub fn run_redact(args: RedactArgs) -> i32 {
-    let source = match fs::read(&args.input) {
-        Ok(bytes) => bytes,
-        Err(error) => {
-            eprintln!("Error: cannot read input report: {error}");
-            return EXIT_INVALID_ARGS;
-        }
+    if let Some(input_dir) = args.input_dir.clone() {
+        return run_directory_redact(&args, &input_dir);
+    }
+    run_single_redact(args)
+}
+
+fn run_single_redact(args: RedactArgs) -> i32 {
+    let Some(input) = args.input.as_deref() else {
+        eprintln!("Error: --input or --input-dir is required");
+        return EXIT_INVALID_ARGS;
     };
-    let mut report: Value = match serde_json::from_slice(&source) {
-        Ok(report) => report,
-        Err(error) => {
-            eprintln!("Error: input is not valid JSON: {error}");
-            return EXIT_INVALID_ARGS;
-        }
-    };
-    redact_value(&mut report, args.salt.as_deref());
-    let output = match serde_json::to_vec_pretty(&report) {
+    let output = match redact_file(input, args.salt.as_deref()) {
         Ok(output) => output,
         Err(error) => {
-            eprintln!("Error: cannot serialize redacted report: {error}");
+            eprintln!("Error: {error}");
             return EXIT_INVALID_ARGS;
         }
     };
@@ -45,6 +42,146 @@ pub fn run_redact(args: RedactArgs) -> i32 {
         return EXIT_INVALID_ARGS;
     }
     0
+}
+
+fn redact_file(path: &Path, salt: Option<&str>) -> Result<Vec<u8>, String> {
+    let source = fs::read(path).map_err(|error| format!("cannot read input report: {error}"))?;
+    redact_bytes(&source, salt)
+}
+
+fn redact_bytes(source: &[u8], salt: Option<&str>) -> Result<Vec<u8>, String> {
+    let mut report: Value = serde_json::from_slice(source)
+        .map_err(|error| format!("input is not valid JSON: {error}"))?;
+    redact_value(&mut report, salt);
+    serde_json::to_vec_pretty(&report)
+        .map_err(|error| format!("cannot serialize redacted report: {error}"))
+}
+
+fn run_directory_redact(args: &RedactArgs, input_dir: &Path) -> i32 {
+    let input_dir = match fs::canonicalize(input_dir) {
+        Ok(path) if path.is_dir() => path,
+        Ok(_) => {
+            eprintln!(
+                "Error: --input-dir is not a directory: {}",
+                input_dir.display()
+            );
+            return EXIT_INVALID_ARGS;
+        }
+        Err(error) => {
+            eprintln!("Error: cannot read input directory: {error}");
+            return EXIT_INVALID_ARGS;
+        }
+    };
+
+    let output_dir = if args.in_place {
+        if let Some(output_dir) = &args.output_dir {
+            if !same_path(output_dir, &input_dir) {
+                eprintln!("Error: --in-place cannot be combined with a different --output-dir");
+                return EXIT_INVALID_ARGS;
+            }
+        }
+        input_dir.clone()
+    } else {
+        let Some(output_dir) = &args.output_dir else {
+            eprintln!("Error: --output-dir is required with --input-dir unless --in-place is set");
+            return EXIT_INVALID_ARGS;
+        };
+        if same_path(output_dir, &input_dir) {
+            eprintln!("Error: --output-dir must differ from --input-dir unless --in-place is set");
+            return EXIT_INVALID_ARGS;
+        }
+        output_dir.clone()
+    };
+
+    let mut paths = match collect_top_level_entries(&input_dir) {
+        Ok(paths) => paths,
+        Err(error) => {
+            eprintln!("Error: cannot read input directory: {error}");
+            return EXIT_INVALID_ARGS;
+        }
+    };
+    paths.sort();
+
+    let mut processed: Vec<(OsString, Vec<u8>)> = Vec::new();
+    let mut skipped: Vec<OsString> = Vec::new();
+    for path in paths {
+        let Some(name) = path.file_name().map(|name| name.to_os_string()) else {
+            continue;
+        };
+        if !is_top_level_json(&path) {
+            skipped.push(name);
+            continue;
+        }
+        let bytes = match redact_file(&path, args.salt.as_deref()) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                eprintln!("Error: cannot redact {}: {error}", name.to_string_lossy());
+                return EXIT_INVALID_ARGS;
+            }
+        };
+        processed.push((name, bytes));
+    }
+
+    if let Err(error) = fs::create_dir_all(&output_dir) {
+        eprintln!("Error: cannot create output directory: {error}");
+        return EXIT_INVALID_ARGS;
+    }
+    for (name, bytes) in &processed {
+        if let Err(error) = write_output(&output_dir.join(name), bytes) {
+            eprintln!(
+                "Error: cannot write output report {}: {error}",
+                name.to_string_lossy()
+            );
+            return EXIT_INVALID_ARGS;
+        }
+    }
+
+    for (name, _) in &processed {
+        println!("Processed: {}", name.to_string_lossy());
+    }
+    for name in &skipped {
+        println!("Skipped: {}", name.to_string_lossy());
+    }
+    println!(
+        "Summary: processed={} skipped={}",
+        processed.len(),
+        skipped.len()
+    );
+    0
+}
+
+fn collect_top_level_entries(dir: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut paths = Vec::new();
+    for entry in fs::read_dir(dir)? {
+        paths.push(entry?.path());
+    }
+    Ok(paths)
+}
+
+fn is_top_level_json(path: &Path) -> bool {
+    path.is_file()
+        && path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("json"))
+}
+
+fn same_path(left: &Path, right: &Path) -> bool {
+    match (normalize_path(left), normalize_path(right)) {
+        (Some(left), Some(right)) => left == right,
+        _ => left == right,
+    }
+}
+
+fn normalize_path(path: &Path) -> Option<PathBuf> {
+    if let Ok(path) = fs::canonicalize(path) {
+        return Some(path);
+    }
+    let parent = path.parent()?;
+    let name = path.file_name()?;
+    fs::canonicalize(parent)
+        .ok()
+        .map(|parent| parent.join(name))
 }
 
 fn write_output(path: &Path, bytes: &[u8]) -> io::Result<()> {
