@@ -79,6 +79,7 @@ async fn main() {
     }
 
     let telemetry = telemetry::init(&TelemetryConfig::resolve(cli.otlp_endpoint.as_deref()));
+    let quiet = cli.quiet;
 
     let exit_code = match cli.command {
         Commands::ExportOpenapi(args) => commands::run_export_openapi(args),
@@ -109,7 +110,7 @@ async fn main() {
             Err(_) => 10,
         },
         Commands::InstallService(args) => commands::run_install_service(args),
-        Commands::Init(args) => commands::run_init(args),
+        Commands::Init(args) => commands::run_init(args).await,
         Commands::GenerateDocker(args) => commands::run_generate_docker(args),
         Commands::KeyEncode(args) => commands::run_key_encode(args),
         Commands::KeyDecode(args) => commands::run_key_decode(args),
@@ -122,7 +123,11 @@ async fn main() {
         Commands::DryRun(args) => commands::run_dry_run(args).await,
         Commands::TraceRoute(args) => commands::trace_route::run_trace_route(args).await,
         Commands::Events(args) => commands::events::run_events(args).await,
-        Commands::Watch(args) => commands::watch::run_watch(*args).await,
+        Commands::Watch(args) => {
+            let mut args = *args;
+            args.quiet |= quiet;
+            commands::watch::run_watch(args).await
+        }
         Commands::Forecast(args) => commands::run_forecast(args).await,
         Commands::Redact(args) => commands::run_redact(args),
         Commands::DryRun(args) => commands::run_dry_run(args).await,

@@ -456,6 +456,7 @@ mod tests {
             contract_code_hash: None,
             contract_bytecode_size: None,
             contract_upgrade: None,
+            warnings: Vec::new(),
         };
 
         let output = render_text(&report);
@@ -526,6 +527,7 @@ mod tests {
             contract_code_hash: None,
             contract_bytecode_size: None,
             contract_upgrade: None,
+            warnings: Vec::new(),
         };
 
         let output = render_text(&report);
@@ -612,6 +614,7 @@ mod tests {
             contract_code_hash: None,
             contract_bytecode_size: None,
             contract_upgrade: None,
+            warnings: Vec::new(),
         };
 
         // Sanity check: when color is enabled and styling is enforced, ANSI codes ARE emitted.
